@@ -164,3 +164,18 @@
   background-color: #f3f4f6; /* Tailwind gray-100 */
   font-weight: 600;
 }
+
+/* Tables typed in the admin's rich-text editor (presentation schedule). */
+.schedule-content table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.schedule-content th,
+.schedule-content td { border: 1px solid #D8E3DD; padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
+.schedule-content thead tr,
+.schedule-content tr:first-child { background: #E9F5EF; color: #1B4332; font-weight: 600; }
+.schedule-content tbody tr:nth-child(even) { background: #F8FAF9; }
+.schedule-content p { margin: 0.4rem 0; }
+.schedule-content h1, .schedule-content h2, .schedule-content h3 { font-weight: 700; color: #1B4332; margin: 1rem 0 0.5rem; }
+.schedule-content h2 { font-size: 1.15rem; }
+.schedule-content h3 { font-size: 1.05rem; }
+.schedule-content ul { list-style: disc; padding-left: 1.25rem; }
+.schedule-content ol { list-style: decimal; padding-left: 1.25rem; }
+.schedule-content a { color: #2D6A4F; text-decoration: underline; }

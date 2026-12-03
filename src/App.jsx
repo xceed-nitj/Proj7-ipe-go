@@ -29,6 +29,7 @@ import './App.css'
 import CommonTemplate from "./pages/CommonTemplate";
 // import Timeline from "./components/Timeline";
 import ImportantDates from "./components/importantdates";
+import Schedule from "./pages/Schedule";
 
 function App() {
    const confid="68e9f184413c437a3acccc05";
@@ -67,6 +68,7 @@ function App() {
         {/* <Route path="publications" element={<Publications confid={confid} />} /> */}
         <Route path="/:templateid" element={<CommonTemplate confid={confid} />} />
         <Route path="/dates" element={<ImportantDates />} />
+        <Route path="/schedule" element={<Schedule confid={confid} />} />
 
 
       </Routes >

@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 // Globe / DollarSign were only used by the hardcoded menu below — re-import if you uncomment it.
-import { Upload, FileText, ChevronDown } from "lucide-react";
+import { Upload, FileText, ChevronDown, CalendarClock } from "lucide-react";
 import { motion } from "framer-motion";
 import axios from "axios";
 import getEnvironment from "../../getenvironment";
@@ -109,6 +109,10 @@ export default function Navbar({ confid = "68e9f184413c437a3acccc05" }) {
   const [loadingNav, setLoadingNav] = useState(true);
   const [navItems, setNavItems] = useState([]);
   const [registerItem, setRegisterItem] = useState(null);
+  // "Presentation Schedule" button beside Submit Paper. Driven by the admin's
+  // Announcements tab: shown only while a visible announcement with
+  // "schedule" in its title exists; opens /schedule, which renders it.
+  const [hasSchedule, setHasSchedule] = useState(false);
   const [apiUrl, setApiUrl] = useState(null);
 
   // Delayed close so cursor can travel from trigger to dropdown
@@ -155,6 +159,25 @@ export default function Navbar({ confid = "68e9f184413c437a3acccc05" }) {
   useEffect(() => {
     getEnvironment().then((url) => setApiUrl(url));
   }, []);
+
+  useEffect(() => {
+    if (!confid || !apiUrl) return;
+    let cancelled = false;
+    axios
+      .get(`${apiUrl}/conferencemodule/announcements/conf/${confid}`, {
+        withCredentials: true,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        setHasSchedule(
+          (res.data || []).some((a) => !a.hidden && /schedule/i.test(a.title || ""))
+        );
+      })
+      .catch((err) => console.error("Schedule announcement fetch failed:", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [confid, apiUrl]);
 
   // Fetch the menu from the admin backend.
   useEffect(() => {
@@ -304,7 +327,21 @@ export default function Navbar({ confid = "68e9f184413c437a3acccc05" }) {
           )}
         </nav>
 
-        {/* RIGHT: BUTTON (only when the backend provides one) */}
+        {/* RIGHT: SCHEDULE + SUBMIT BUTTONS */}
+        <div className="hidden lg:flex items-center gap-2 shrink-0">
+        {hasSchedule && (
+          <Link
+            to="/schedule"
+            className={`hidden lg:inline-flex items-center gap-1.5 border border-[#2D6A4F] px-4 py-1.5 rounded-md text-[13px] md:text-sm font-semibold transition-all whitespace-nowrap ${
+              isActive("/schedule")
+                ? "bg-[#E9F5EF] text-[#1B4332]"
+                : "text-[#2D6A4F] hover:bg-[#E9F5EF]"
+            }`}
+          >
+            <CalendarClock className="w-3.5 h-3.5" />
+            Presentation Schedule
+          </Link>
+        )}
         {loadingNav ? (
           <span className="hidden lg:inline-flex h-8 w-28 rounded-md bg-[#D8E3DD] animate-pulse" />
         ) : registerItem ? (
@@ -318,6 +355,7 @@ export default function Navbar({ confid = "68e9f184413c437a3acccc05" }) {
             {registerItem.label}
           </a>
         ) : null}
+        </div>
 
         {/* MOBILE MENU TOGGLE */}
         <button
@@ -446,6 +484,18 @@ export default function Navbar({ confid = "68e9f184413c437a3acccc05" }) {
                 </Link>
               )
             )}
+
+          {/* Mobile presentation schedule button (shown while the announcement exists) */}
+          {hasSchedule && (
+            <Link
+              to="/schedule"
+              onClick={() => setMobileOpen(false)}
+              className="mt-3 flex items-center justify-center gap-2 border border-[#2D6A4F] text-[#2D6A4F] px-5 py-2 rounded-full text-sm font-semibold hover:bg-[#E9F5EF]"
+            >
+              <CalendarClock className="w-4 h-4" />
+              Presentation Schedule
+            </Link>
+          )}
 
           {/* Mobile register/submit button (only when the backend provides one) */}
           {!loadingNav && registerItem && (
