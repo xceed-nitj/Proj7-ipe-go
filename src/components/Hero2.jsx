@@ -1,13 +1,20 @@
 import { useState, useEffect, useRef } from "react";
 import Navbar from "./Navbar/index";
 import TopNavbar from "./Navbar/TopNavInfo";
-import { FileText, Tag, Mic } from "lucide-react";
+import { FileText, Tag, Mic, CalendarClock } from "lucide-react";
 import axios from "axios";
 import getEnvironment from "../getenvironment";
+
+// GLOGIFT 2026 conference id in the admin panel (same as App.jsx).
+const CONF_ID = "68e9f184413c437a3acccc05";
 
 export default function Hero2({ confid = "glogift2026" }) {
   const [apiUrl, setApiUrl] = useState(null);
   const [announcements, setAnnouncements] = useState([]);
+  // "Presentation Schedule" button beside Submit Paper: opens the link
+  // (uploaded PDF) of the SECOND announcement in the admin panel's
+  // Announcements tab. Hidden while that announcement has no link.
+  const [scheduleLink, setScheduleLink] = useState("");
   const videoRef = useRef(null);
 
   /* ---------------- ENV ---------------- */
@@ -31,6 +38,25 @@ export default function Hero2({ confid = "glogift2026" }) {
       })
       .catch((err) => console.log(err));
   }, [apiUrl, confid]);
+
+  /* ---------------- PRESENTATION SCHEDULE LINK ---------------- */
+  useEffect(() => {
+    if (!apiUrl) return;
+    let cancelled = false;
+    axios
+      .get(`${apiUrl}/conferencemodule/announcements/conf/${CONF_ID}`, {
+        withCredentials: true,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        const second = Array.isArray(res.data) ? res.data[1] : null;
+        setScheduleLink((second?.link || "").trim());
+      })
+      .catch((err) => console.log(err));
+    return () => {
+      cancelled = true;
+    };
+  }, [apiUrl]);
 
   /* ---------------- VIDEO SPEED CONTROL ---------------- */
   useEffect(() => {
@@ -147,12 +173,13 @@ export default function Hero2({ confid = "glogift2026" }) {
                 </div>
 
                 {/* CTA */}
+                <div className="mt-3 flex flex-wrap items-center gap-3">
                 <a
                   href="https://cmt3.research.microsoft.com/GLOGIFT2026"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <button className="mt-3 bg-[#007A5E] text-white px-8 py-3 rounded-lg font-semibold hover:bg-[#00624C] transition-all flex items-center gap-2 group">
+                  <button className="bg-[#007A5E] text-white px-8 py-3 rounded-lg font-semibold hover:bg-[#00624C] transition-all flex items-center gap-2 group">
                     Submit Paper
                     <svg
                       className="w-5 h-5 group-hover:translate-x-1 transition-transform"
@@ -165,6 +192,19 @@ export default function Hero2({ confid = "glogift2026" }) {
                     </svg>
                   </button>
                 </a>
+
+                {scheduleLink && (
+                  <a
+                    href={scheduleLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-white border-2 border-[#007A5E] text-[#007A5E] px-8 py-[10px] rounded-lg font-semibold hover:bg-[#E7F2EE] transition-colors flex items-center gap-2"
+                  >
+                    <CalendarClock className="w-5 h-5" />
+                    Presentation Schedule
+                  </a>
+                )}
+                </div>
               </div>
             </div>
           </main>
