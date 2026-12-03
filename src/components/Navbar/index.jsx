@@ -94,12 +94,17 @@ function NavSkeleton() {
 
 // ─── Desktop nav font auto-fit ────────────────────────────────────────────────
 // Max = the size the nav used before (text-sm = 14px); shrinks until one line.
+// Below the min the text gets hard to read, so a menu that doesn't fit on the
+// logo row at the min moves to a full-width second row instead (navTwoRows).
 const NAV_FONT_MAX = 14;
-const NAV_FONT_MIN = 9;
+const NAV_FONT_MIN = 13;
 
 export default function Navbar({ confid = "68e9f184413c437a3acccc05" }) {
   const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Desktop: true when the menu can't fit beside the logo and buttons at
+  // NAV_FONT_MIN, so it gets its own full-width row below them.
+  const [navTwoRows, setNavTwoRows] = useState(false);
   const [hoveredGroup, setHoveredGroup] = useState(null);
   const [openGroup, setOpenGroup] = useState(null);
   const closeTimeout = useRef(null);
@@ -121,26 +126,46 @@ export default function Navbar({ confid = "68e9f184413c437a3acccc05" }) {
     closeTimeout.current = setTimeout(() => setHoveredGroup(null), 150);
   }, []);
 
-  // Shrink the desktop nav font (from NAV_FONT_MAX down) until all items fit
-  // on a single line. Children are summed instead of using scrollWidth so the
-  // absolutely-positioned dropdowns don't skew the measurement.
+  // Fit the desktop menu: the largest font (NAV_FONT_MAX..NAV_FONT_MIN) at
+  // which it fits on the logo row; if none, it moves to its own row and takes
+  // the largest font that fits there. Children are summed instead of using
+  // scrollWidth so the absolutely-positioned dropdowns don't skew the
+  // measurement. Widths are taken from the row, not the nav, so the result
+  // is the same whichever layout is currently showing.
   const fitNavFont = useCallback(() => {
     const el = navRef.current;
-    if (!el) return;
-    const fits = () => {
+    const row = el?.parentElement;
+    if (!el || !row) return;
+    const contentAt = (size) => {
+      el.style.fontSize = `${size}px`;
       const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
       const kids = Array.from(el.children);
-      const content =
+      return (
         kids.reduce((sum, k) => sum + k.offsetWidth, 0) +
-        gap * Math.max(0, kids.length - 1);
-      return content <= el.clientWidth + 1;
+        gap * Math.max(0, kids.length - 1)
+      );
     };
-    let size = NAV_FONT_MAX;
-    el.style.fontSize = `${size}px`;
-    while (size > NAV_FONT_MIN && !fits()) {
-      size -= 0.5;
-      el.style.fontSize = `${size}px`;
+    const rs = getComputedStyle(row);
+    const ns = getComputedStyle(el);
+    const rowWidth =
+      row.clientWidth - parseFloat(rs.paddingLeft) - parseFloat(rs.paddingRight);
+    const margins = parseFloat(ns.marginLeft) + parseFloat(ns.marginRight);
+    const others = Array.from(row.children)
+      .filter((c) => c !== el)
+      .reduce((sum, c) => sum + c.offsetWidth, 0);
+    const oneRow = rowWidth - others - margins;
+    const ownRow = rowWidth - margins;
+
+    for (let size = NAV_FONT_MAX; size >= NAV_FONT_MIN; size -= 0.5) {
+      if (contentAt(size) <= oneRow + 1) {
+        setNavTwoRows(false);
+        return;
+      }
     }
+    setNavTwoRows(true);
+    let size = NAV_FONT_MAX;
+    while (size > NAV_FONT_MIN && contentAt(size) > ownRow + 1) size -= 0.5;
+    contentAt(size);
   }, []);
 
   useEffect(() => {
@@ -149,7 +174,16 @@ export default function Navbar({ confid = "68e9f184413c437a3acccc05" }) {
     window.addEventListener("resize", fitNavFont);
     // Re-measure once webfonts (font-jost) have loaded — widths change.
     document.fonts?.ready?.then(fitNavFont);
-    return () => window.removeEventListener("resize", fitNavFont);
+    // Re-measure whenever the row's width changes.
+    const ro =
+      typeof ResizeObserver !== "undefined" && navRef.current?.parentElement
+        ? new ResizeObserver(() => fitNavFont())
+        : null;
+    if (ro) ro.observe(navRef.current.parentElement);
+    return () => {
+      window.removeEventListener("resize", fitNavFont);
+      ro?.disconnect();
+    };
   }, [loadingNav, navItems, registerItem, fitNavFont]);
 
   useEffect(() => {
@@ -203,15 +237,15 @@ export default function Navbar({ confid = "68e9f184413c437a3acccc05" }) {
 
   // Font size is inherited from the <nav> element (auto-fit, max 14px).
   const linkBase =
-    "group relative inline-flex items-center px-2 py-1 font-medium text-[#1B4332] transition-all hover:text-[#2D6A4F]";
+    "group relative inline-flex items-center px-2 py-1 font-medium text-[#1B4332] transition-colors hover:text-[#2D6A4F]";
 
   return (
     <header className="sticky top-0 z-50 bg-[#F8FAF9] border-b border-[#D8E3DD] shadow-sm font-jost backdrop-blur-md">
-      <div className="max-w-[1600px] mx-auto flex items-center justify-between h-[60px] px-2 sm:px-4 md:px-6 lg:px-8 xl:px-10 whitespace-nowrap">
+      <div className={`max-w-[1600px] mx-auto flex items-center justify-between ${navTwoRows ? "flex-wrap" : "h-[60px]"} px-2 sm:px-4 md:px-6 lg:px-8 xl:px-10 whitespace-nowrap`}>
         {/* LEFT: LOGO */}
         <Link
           to="/"
-          className="text-lg sm:text-xl md:text-2xl font-bold text-[#1B4332] whitespace-nowrap"
+          className="h-[60px] flex items-center gap-1.5 text-lg sm:text-xl md:text-2xl font-bold text-[#1B4332] whitespace-nowrap"
         >
           GLOGIFT <span className="text-[#2D6A4F]">2026</span>
         </Link>
@@ -219,7 +253,11 @@ export default function Navbar({ confid = "68e9f184413c437a3acccc05" }) {
         {/* DESKTOP NAV — reduced gap (skeleton while loading) */}
         <nav
           ref={navRef}
-          className="hidden lg:flex items-center justify-center gap-1 lg:gap-2 xl:gap-3 flex-grow min-w-0 flex-nowrap ml-6"
+          className={`hidden lg:flex items-center justify-center gap-1 lg:gap-2 xl:gap-3 flex-grow min-w-0 mx-3 xl:mx-6 ${
+            navTwoRows
+              ? "order-last basis-full flex-wrap gap-y-1 py-2 border-t border-[#D8E3DD]"
+              : "flex-nowrap"
+          }`}
           style={{ fontSize: `${NAV_FONT_MAX}px` }}
         >
           {loadingNav ? (
@@ -305,6 +343,7 @@ export default function Navbar({ confid = "68e9f184413c437a3acccc05" }) {
         </nav>
 
         {/* RIGHT: BUTTON (only when the backend provides one) */}
+        <div className="hidden lg:flex h-[60px] items-center gap-2 shrink-0">
         {loadingNav ? (
           <span className="hidden lg:inline-flex h-8 w-28 rounded-md bg-[#D8E3DD] animate-pulse" />
         ) : registerItem ? (
@@ -312,12 +351,13 @@ export default function Navbar({ confid = "68e9f184413c437a3acccc05" }) {
             href={registerItem.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden lg:inline-flex items-center gap-1.5 bg-[#2D6A4F] text-white px-4 py-1.5 rounded-md text-[13px] md:text-sm font-semibold hover:bg-[#40916C] transition-all whitespace-nowrap"
+            className="hidden lg:inline-flex items-center gap-1.5 bg-[#2D6A4F] text-white px-3 xl:px-4 py-1.5 rounded-md text-[13px] md:text-sm font-semibold hover:bg-[#40916C] transition-all whitespace-nowrap"
           >
             <Upload className="w-3.5 h-3.5" />
             {registerItem.label}
           </a>
         ) : null}
+        </div>
 
         {/* MOBILE MENU TOGGLE */}
         <button
